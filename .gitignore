@@ -1,0 +1,23 @@
+# Secrets and runtime state
+.env
+.env.*
+!.env.example
+config/
+*.db
+*.db-*
+*.log
+__pycache__/
+*.pyc
+.venv/
+# Generated test output
+vorschau.png
+bogen.pdf
+bogen.png
+muster_label.pdf
+test/muster_label.pdf
+test/.geraete_uri
+*.tspl
+*.tar*
+*.zip
+.DS_Store
+._*

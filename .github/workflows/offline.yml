@@ -1,0 +1,20 @@
+name: Offline filter checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install offline test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pil fonts-dejavu-core poppler-utils
+      - name: Compile Python and validate shell syntax
+        run: |
+          python3 -m compileall -q filter web test
+          python3 -m py_compile filter/pdftotspl
+          bash -n entrypoint.sh test/etikett.sh test/protokolltest.sh
+      - name: Exercise PDF to TSPL and preview without a printer
+        run: python3 test/smoke.py

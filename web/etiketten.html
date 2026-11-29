@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Etiketten">
+<meta name="theme-color" content="#12141a">
+<title>Etiketten</title>
+<link rel="icon" href="/icon64.png" sizes="64x64">
+<link rel="icon" href="/icon32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="/icon180.png">
+<style>
+:root{
+  --hg:#12141a; --flaeche:#1b1e26; --flaeche2:#232733; --flaeche3:#2b3140;
+  --linie:#333a4a; --text:#e8eaf0; --leise:#8d94a6;
+  --akzent:#4a9eff; --gut:#3ecf8e; --warn:#ff8a5c;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--hg);color:var(--text);
+  font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.huelle{max-width:1180px;margin:0 auto;padding:14px 12px 40px}
+.kopf{display:flex;align-items:center;gap:11px;margin-bottom:13px}
+.kopf img{width:34px;height:34px;border-radius:9px}
+.kopf h1{font-size:18px;margin:0;font-weight:650}
+.kopf p{margin:1px 0 0;font-size:12px;color:var(--leise)}
+.karte{background:var(--flaeche);border:1px solid var(--linie);border-radius:14px;padding:13px;margin-bottom:12px}
+label{display:block;font-size:12px;color:var(--leise);margin-bottom:6px}
+select,input,textarea{width:100%;background:var(--flaeche2);color:var(--text);
+  border:1px solid var(--linie);border-radius:9px;padding:10px 11px;font:inherit;font-size:16px}
+select:focus,input:focus,textarea:focus{outline:none;border-color:var(--akzent)}
+textarea{min-height:175px;resize:vertical;line-height:1.75}
+button{border:1px solid var(--linie);border-radius:9px;padding:10px 14px;
+  font:inherit;font-size:15px;font-weight:600;cursor:pointer;background:var(--flaeche2);color:var(--text)}
+button.haupt{background:var(--akzent);color:#04121f;border-color:transparent;flex:1}
+button.klein{padding:8px 11px;font-size:13px;font-weight:500}
+button:disabled{opacity:.5}
+.werkzeuge{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}
+.reiter{display:flex;gap:6px;margin-bottom:11px}
+.reiter button{flex:1;background:var(--flaeche2)}
+.reiter button.aktiv{background:var(--akzent);color:#04121f;border-color:transparent}
+.raster{display:grid;gap:7px}
+.zelle{position:relative}
+.zelle input{padding:11px 9px;text-align:center;font-size:15px}
+.zelle input::placeholder{color:#525a6e}
+.zelle.warnung input{border-color:var(--warn)}
+.zelle .nr{position:absolute;top:-6px;left:7px;font-size:9px;color:var(--leise);
+  background:var(--flaeche);padding:0 4px;border-radius:3px}
+.sym{width:34px;height:34px;background-image:url(/symbole.png);background-repeat:no-repeat;
+  border:1px solid var(--linie);border-radius:7px;background-color:#fff;cursor:pointer;
+  padding:0;flex:none}
+.sym:hover{border-color:var(--akzent)}
+.vorschlaege{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px;align-items:center;min-height:6px}
+.vorschlaege .keine{font-size:12px;color:var(--leise)}
+.blaetterer{max-height:290px;overflow-y:auto;margin-top:9px;
+  display:flex;flex-wrap:wrap;gap:6px;padding:4px;background:var(--flaeche2);border-radius:9px}
+.vorschau{background:#fff;border-radius:10px;padding:9px;text-align:center;min-height:120px;
+  display:flex;align-items:center;justify-content:center}
+.vorschau img{max-width:100%;max-height:72vh;height:auto}
+.leer{color:#9aa1b0;font-size:13px;padding:40px 10px}
+.zahlen{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--leise);margin-top:9px}
+.zahlen b{color:var(--text)}
+.meldung{margin-top:10px;padding:10px;border-radius:9px;font-size:13px;display:none}
+.meldung.an{display:block}
+.meldung.gut{background:rgba(62,207,142,.12);color:var(--gut)}
+.meldung.schlecht{background:rgba(255,138,92,.12);color:var(--warn)}
+.schalter{display:flex;align-items:center;gap:9px;margin-top:11px;font-size:14px;cursor:pointer}
+.schalter input{width:auto;margin:0;accent-color:var(--akzent)}
+.hinweis{font-size:12px;color:var(--leise);margin:8px 0 0}
+.rolle{margin-top:11px;padding-top:11px;border-top:1px solid var(--linie);
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--leise)}
+.rolle .balken{flex:1 1 110px;height:6px;background:var(--flaeche3);border-radius:3px;overflow:hidden}
+.rolle .balken i{display:block;height:100%;background:var(--akzent)}
+.rolle .balken i.knapp{background:var(--warn)}
+.rolle b{color:var(--text)}
+.verstecken{display:none !important}
+.kacheln{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.kachel{display:flex;flex-direction:column;align-items:flex-start;gap:3px;
+  padding:16px 14px;text-align:left;background:var(--flaeche);border:1px solid var(--linie);
+  border-radius:14px}
+.kachel .zeichen{font-size:26px;line-height:1.1;margin-bottom:4px}
+.kachel b{font-size:16px}
+.kachel span{font-size:12px;color:var(--leise);font-weight:400}
+.kachel:hover{border-color:var(--akzent)}
+.ablage{border:1.5px dashed var(--linie);border-radius:12px;padding:26px 14px;
+  text-align:center;display:flex;flex-direction:column;gap:4px;cursor:pointer;
+  background:var(--flaeche2)}
+.ablage span{font-size:12px;color:var(--leise)}
+.ablage.aktiv{border-color:var(--akzent);background:rgba(74,158,255,.08)}
+.kopf button{margin-left:auto}
+.ausreihe{display:flex;align-items:center;gap:10px;justify-content:space-between;
+  margin-top:12px;padding-top:11px;border-top:1px solid var(--linie)}
+.ausreihe .wert{font-size:14px}
+.ausreihe .wert b{font-variant-numeric:tabular-nums}
+.ausfelder{display:flex;gap:8px;margin-top:10px}
+.ausfelder>div{flex:1}
+.ausfelder input{text-align:center}
+.schritte{margin:0;padding-left:18px;font-size:12.5px;color:var(--leise);line-height:1.6}
+.schritte b{color:var(--text);font-weight:600}
+@media(min-width:900px){
+  .spalten{display:grid;grid-template-columns:1.1fr 1fr;gap:12px;align-items:start}
+  .rechts{position:sticky;top:12px}
+}
+</style>
+</head>
+<body>
+<div class="huelle">
+
+  <div class="kopf">
+    <img src="/icon180.png" alt="">
+    <div><h1 id="titel">Etiketten</h1><p id="untertitel">Beschriften und Versandmarken drucken</p></div>
+    <button class="klein verstecken" id="zurueck">← Start</button>
+  </div>
+
+  <!-- Startseite: was man tun will, und was im Drucker liegt -->
+  <div id="ansichtStart">
+    <div class="kacheln">
+      <button class="kachel" id="zuBeschriften">
+        <span class="zeichen">🏷️</span>
+        <b>Beschriften</b>
+        <span>Eigene Etiketten mit Text und Symbolen</span>
+      </button>
+      <button class="kachel" id="zuVersand">
+        <span class="zeichen">📦</span>
+        <b>Versandmarke</b>
+        <span>PDF hochladen, wird automatisch zugeschnitten</span>
+      </button>
+    </div>
+
+    <div class="karte">
+      <label style="font-size:13px;color:var(--text);font-weight:600;margin-bottom:10px">Eingelegte Rolle</label>
+        <label for="groesse">Größe</label>
+        <select id="groesse">
+          <option value="100x150" selected>100 × 150 mm — Versandetikett</option>
+          <option value="100x100">100 × 100 mm</option>
+          <option value="102x152">102 × 152 mm — 4 × 6 Zoll</option>
+          <option value="100x70">100 × 70 mm</option>
+          <option value="100x50">100 × 50 mm</option>
+          <option value="76x51">76 × 51 mm</option>
+          <option value="62x100">62 × 100 mm</option>
+          <option value="62x29">62 × 29 mm — Adressetikett</option>
+          <option value="57x32">57 × 32 mm</option>
+          <option value="50x30">50 × 30 mm</option>
+          <option value="50x25">50 × 25 mm</option>
+          <option value="40x30">40 × 30 mm</option>
+          <option value="40x20">40 × 20 mm</option>
+          <option value="30x20">30 × 20 mm</option>
+          <option value="eigene">eigene Größe …</option>
+        </select>
+        <div id="eigeneBox" class="verstecken" style="margin-top:9px">
+          <div style="display:flex;gap:8px">
+            <input id="eigeneB" type="number" min="20" max="110" step="0.5"
+                   value="100" placeholder="Breite mm">
+            <input id="eigeneH" type="number" min="10" max="300" step="0.5"
+                   value="150" placeholder="Höhe mm">
+          </div>
+          <p class="hinweis">Breite und Höhe in Millimetern.</p>
+        </div>
+        <div class="ausreihe">
+          <div class="wert">Ausrichtung: <b id="ausWert">–</b>
+            <div class="hinweis" id="ausHerkunft" style="margin-top:2px"></div>
+          </div>
+          <button class="klein" id="ausAuf">prüfen</button>
+        </div>
+        <div id="ausBox" class="verstecken" style="margin-top:11px">
+          <ol class="schritte">
+            <li><b>Messetikett drucken.</b> An beiden Kanten läuft eine
+                Zahlenleiste, ein Strich je Millimeter.</li>
+            <li>Je Kante <b>eine Zahl</b> ablesen:<br>
+                weißer Streifen zwischen Papierkante und Druck → Striche
+                zählen;<br>
+                Leiste angeschnitten → erste ganz sichtbare Zahl, <b>mit
+                Minus</b>;<br>
+                Druck geht genau bis zur Kante → 0.</li>
+            <li>Beide Zahlen eintragen und übernehmen. Daraus folgen Breite
+                und Ausrichtung zugleich – danach einmal zur Kontrolle
+                drucken.</li>
+          </ol>
+          <button class="klein" id="ausDrucken" style="margin-top:10px">Messetikett drucken</button>
+          <div class="ausfelder">
+            <div><label for="ausLinks">links (mm)</label>
+              <input id="ausLinks" type="number" min="-9" max="9" step="1" value="0"></div>
+            <div><label for="ausRechts">rechts (mm)</label>
+              <input id="ausRechts" type="number" min="-9" max="9" step="1" value="0"></div>
+          </div>
+          <div class="werkzeuge">
+            <button id="ausSpeichern" class="haupt">Übernehmen</button>
+            <button class="klein" id="ausZurueck">zurücksetzen</button>
+          </div>
+          <div class="meldung" id="ausMeldung"></div>
+          <p class="hinweis">Positiv = weißer Streifen, negativ = abgeschnitten.
+            Gilt für alle Rollen dieser Breite – auch für Versandlabel vom
+            iPhone. Ein Messetikett verbraucht ein Etikett.</p>
+        </div>
+      <div class="rolle"></div>
+    </div>
+  </div>
+
+  <div class="spalten verstecken" id="ansichtBeschriften">
+    <div>
+      <div class="karte">
+        <label for="aufteilung" style="margin-top:11px">Aufteilung des Etiketts</label>
+        <select id="aufteilung"></select>
+        <label for="schnitt" style="margin-top:11px">Schnitthilfe</label>
+        <select id="schnitt">
+          <option value="marken" selected>Marken am Rand (einmal schneiden)</option>
+          <option value="linien">durchgehend gestrichelt</option>
+          <option value="keine">keine</option>
+        </select>
+        <label class="schalter"><input type="checkbox" id="rahmen"> Kasten um jedes Etikett</label>
+      </div>
+
+      <div class="karte">
+        <div class="reiter">
+          <button id="reiterListe" class="aktiv">Liste</button>
+          <button id="reiterRaster">Raster</button>
+        </div>
+
+        <div id="ansichtListe">
+          <textarea id="zeilen" autocapitalize="sentences" spellcheck="false"
+placeholder="🥚 Eier
+Kaffee ☕ nachfüllen
+Sicherungen 10A"></textarea>
+        </div>
+
+        <div id="ansichtRaster" class="verstecken">
+          <div class="raster" id="raster"></div>
+          <p class="hinweis" id="rasterHinweis"></p>
+        </div>
+
+        <div class="vorschlaege" id="vorschlaege"></div>
+
+        <div class="werkzeuge">
+          <button class="klein" id="alleZeigen">Alle Symbole durchsehen</button>
+          <button class="klein" id="leeren">Leeren</button>
+        </div>
+
+        <div id="blaettererBox" class="verstecken">
+          <input id="blaettererSuche" type="search" placeholder="im Symbolvorrat suchen …"
+                 autocapitalize="off" autocomplete="off" spellcheck="false" style="margin-top:9px">
+          <div class="blaetterer" id="blaetterer"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="rechts">
+      <div class="karte">
+        <label>So wird gedruckt</label>
+        <div class="vorschau" id="vorschau"><div class="leer">Noch nichts eingegeben.</div></div>
+        <div class="zahlen" id="zahlen"></div>
+        <div class="werkzeuge">
+          <button id="drucken" class="haupt">Drucken</button>
+        </div>
+        <div class="werkzeuge">
+          <button class="klein" id="alsPdf">Als PDF laden</button>
+          <button class="klein" id="alsPng">Als PNG laden</button>
+        </div>
+        <div class="meldung" id="meldung"></div>
+        <div class="rolle"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Versandmarke: PDF rein, Zuschnitt raus -->
+  <div class="spalten verstecken" id="ansichtVersand">
+    <div>
+      <div class="karte">
+        <label>PDF der Versandmarke</label>
+        <div class="ablage" id="ablage">
+          <b>PDF hierher ziehen</b>
+          <span>oder tippen zum Auswählen</span>
+          <input type="file" id="datei" accept="application/pdf,.pdf" hidden>
+        </div>
+        <p class="hinweis">Erkannt wird die Marke am Strichcode – DHL, Hermes,
+          DPD, GLS. Der Einlieferungsbeleg bleibt weg, gedreht wird von selbst.
+          Wird kein Strichcode gefunden, passiert nichts: Lieber nicht
+          erkennen als falsch zuschneiden.</p>
+        <div class="meldung" id="versandMeldung"></div>
+      </div>
+      <div class="karte">
+        <p class="hinweis" style="margin:0">Noch einfacher geht es ohne diese
+          Seite: In der DHL-App auf Teilen → Drucken, den Etikettendrucker
+          wählen. Der Zuschnitt passiert dann unterwegs, ganz ohne Hochladen.</p>
+      </div>
+    </div>
+    <div class="rechts">
+      <div class="karte">
+        <label>So wird gedruckt</label>
+        <div class="vorschau" id="versandVorschau"><div class="leer">Noch keine Marke geladen.</div></div>
+        <div class="zahlen" id="versandZahlen"></div>
+        <div class="werkzeuge">
+          <button id="versandDrucken" class="haupt" disabled>Drucken</button>
+        </div>
+        <div class="rolle"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+<script>
+const $ = id => document.getElementById(id);
+let SYM = {kante: 44, spalten: 40, liste: []};
+let modus = "liste";
+let letztesFeld = null;
+
+fetch("/symbole.json").then(a => a.json()).then(d => { SYM = d; });
+
+/* Etikettgroesse und die dazu sinnvollen Aufteilungen.
+   Dieselbe Filterung wie im Filter auf der NAS: Aufteilungen, deren Felder
+   zu klein fuer lesbaren Text waeren, werden gar nicht erst angeboten. */
+const RASTER = [[1,1],[1,2],[1,3],[2,2],[1,4],[2,3],[2,4],[2,5],[2,6],[3,5],[3,6],[3,8],[3,10]];
+const MIN_B = 18, MIN_H = 9;
+
+function groesse() {
+  if ($("groesse").value === "eigene")
+    return [parseFloat($("eigeneB").value) || 100, parseFloat($("eigeneH").value) || 150];
+  return $("groesse").value.split("x").map(Number);
+}
+
+function moeglicheRaster() {
+  const [b, h] = groesse();
+  const kanal = Math.min(3, b * 0.05, h * 0.05);
+  const rand = Math.min(3, b * 0.04, h * 0.04);
+  const nb = b - 2 * rand, nh = h - 2 * rand;
+  const passend = RASTER.filter(([sp, ze]) =>
+    (nb - kanal * (sp - 1)) / sp >= MIN_B && (nh - kanal * (ze - 1)) / ze >= MIN_H);
+  return passend.length ? passend : [[1, 1]];
+}
+
+function aufteilungenFuellen() {
+  const [b, h] = groesse();
+  const kanal = Math.min(3, b * 0.05, h * 0.05);
+  const rand = Math.min(3, b * 0.04, h * 0.04);
+  const vorher = $("aufteilung").value;
+  const feld = $("aufteilung");
+  feld.innerHTML = '<option value="">automatisch (nach Anzahl)</option>';
+  moeglicheRaster().forEach(([sp, ze]) => {
+    const fb = (b - 2 * rand - kanal * (sp - 1)) / sp;
+    const fh = (h - 2 * rand - kanal * (ze - 1)) / ze;
+    const o = document.createElement("option");
+    o.value = sp + "x" + ze;
+    o.textContent = `${sp} × ${ze} — ${fb.toFixed(0)} × ${fh.toFixed(0)} mm`;
+    feld.appendChild(o);
+  });
+  // Vorherige Wahl behalten, wenn sie noch moeglich ist
+  if ([...feld.options].some(o => o.value === vorher)) feld.value = vorher;
+}
+
+function zeilenWerte() {
+  if (modus === "liste")
+    return $("zeilen").value.split("\n").map(z => z.trim());
+  return [...$("raster").querySelectorAll("input")].map(f => f.value.trim());
+}
+function gefuellte() { return zeilenWerte().filter(z => z); }
+
+function rasterBauen(werte) {
+  const wahl = $("aufteilung").value;
+  const r = $("raster");
+  let sp, ze;
+  if (wahl) {
+    [sp, ze] = wahl.split("x").map(Number);
+    $("rasterHinweis").textContent = "";
+  } else {
+    // Automatisch: kleinste Aufteilung, in die alles hineinpasst
+    const n = Math.max(1, (werte || []).filter(z => z).length);
+    const moeglich = moeglicheRaster();
+    [sp, ze] = moeglich.find(([a,b]) => a*b >= n) || moeglich[moeglich.length-1];
+    $("rasterHinweis").textContent =
+      "Automatisch gewählt: " + sp + " × " + ze + ". Für eine feste Aufteilung oben auswählen.";
+  }
+  r.style.gridTemplateColumns = "repeat(" + sp + ", 1fr)";
+  r.innerHTML = "";
+  for (let i = 0; i < sp * ze; i++) {
+    const zelle = document.createElement("div");
+    zelle.className = "zelle";
+    const nr = document.createElement("span");
+    nr.className = "nr"; nr.textContent = i + 1;
+    const feld = document.createElement("input");
+    feld.type = "text"; feld.placeholder = "…";
+    feld.value = (werte && werte[i]) || "";
+    feld.addEventListener("input", () => { letztesFeld = feld; vorschlagen(feld.value); anfordern(); });
+    feld.addEventListener("focus", () => letztesFeld = feld);
+    zelle.appendChild(nr); zelle.appendChild(feld);
+    r.appendChild(zelle);
+  }
+}
+
+/* Symbolknopf aus dem Blatt: zeigt das ECHTE Druckbild, nicht das bunte
+   Zeichen des Geraets. Sonst waehlt man etwas aus und es kommt anderes raus. */
+function symKnopf(eintrag, groesse) {
+  const b = document.createElement("button");
+  b.className = "sym";
+  b.title = eintrag.w;
+  const k = SYM.kante, g = groesse || 34, f = g / k;
+  const sp = eintrag.i % SYM.spalten, ze = Math.floor(eintrag.i / SYM.spalten);
+  b.style.width = b.style.height = g + "px";
+  b.style.backgroundSize = (SYM.spalten * k * f) + "px auto";
+  b.style.backgroundPosition = "-" + (sp * k * f) + "px -" + (ze * k * f) + "px";
+  b.onclick = () => einsetzen(eintrag.z);
+  return b;
+}
+
+function einsetzen(zeichen) {
+  if (modus === "liste") {
+    const t = $("zeilen");
+    const pos = (t.selectionStart === null || t.selectionStart === undefined)
+                ? t.value.length : t.selectionStart;
+    t.value = t.value.slice(0, pos) + zeichen + t.value.slice(pos);
+    t.focus(); t.selectionStart = t.selectionEnd = pos + zeichen.length;
+  } else {
+    const felder = [...$("raster").querySelectorAll("input")];
+    const ziel = letztesFeld || felder.find(f => !f.value) || felder[0];
+    if (!ziel) return;
+    ziel.value = (ziel.value ? ziel.value + " " : "") + zeichen;
+    ziel.focus(); letztesFeld = ziel;
+  }
+  $("vorschlaege").innerHTML = "";
+  anfordern();
+}
+
+function suchen(text, grenze) {
+  text = (text || "").trim().toLowerCase();
+  if (!text) return [];
+  const genau = [], vorne = [], hinten = [];
+  for (const e of SYM.liste) {
+    const woerter = e.w.toLowerCase().split(/\s+/);
+    if (woerter.some(w => w === text)) genau.push(e);
+    else if (woerter.some(w => w.startsWith(text))) vorne.push(e);
+    else if (woerter.some(w => w.includes(text))) hinten.push(e);
+    if (genau.length + vorne.length >= grenze) break;
+  }
+  return genau.concat(vorne, hinten).slice(0, grenze);
+}
+
+/* Vorschlaege waehrend des Tippens - das letzte Wort wird gesucht */
+function vorschlagen(text) {
+  const kasten = $("vorschlaege");
+  const wort = (text || "").split(/\s+/).pop();
+  if (!wort || wort.length < 2) { kasten.innerHTML = ""; return; }
+  const treffer = suchen(wort, 12);
+  kasten.innerHTML = "";
+  treffer.forEach(e => kasten.appendChild(symKnopf(e)));
+}
+
+function blaettererFuellen(filter) {
+  const kasten = $("blaetterer");
+  kasten.innerHTML = "";
+  const liste = filter ? suchen(filter, 400) : SYM.liste.slice(0, 400);
+  if (!liste.length) {
+    kasten.innerHTML = '<span class="keine">Nichts gefunden.</span>';
+    return;
+  }
+  liste.forEach(e => kasten.appendChild(symKnopf(e, 38)));
+}
+
+function zeigen(text, gut) {
+  const m = $("meldung");
+  m.textContent = text;
+  m.className = "meldung an " + (gut ? "gut" : "schlecht");
+  clearTimeout(zeigen.uhr);
+  zeigen.uhr = setTimeout(() => m.className = "meldung", 6000);
+}
+
+function nutzlast() {
+  const werte = zeilenWerte();
+  const [b, h] = groesse();
+  return {
+    breite: b, hoehe: h,
+    zeilen: modus === "raster" ? werte.map(z => z || " ") : werte.filter(z => z),
+    raster: $("aufteilung").value,
+    rahmen: $("rahmen").checked,
+    schnitt: $("schnitt").value
+  };
+}
+
+let uhr = null;
+function anfordern() {
+  clearTimeout(uhr);
+  uhr = setTimeout(async () => {
+    try {
+      localStorage.setItem("etiketten-stand", JSON.stringify(
+        {m: modus, a: $("aufteilung").value, r: $("rahmen").checked,
+         s: $("schnitt").value, g: $("groesse").value,
+         gb: $("eigeneB").value, gh: $("eigeneH").value, z: zeilenWerte()}));
+    } catch (e) {}
+    if (modus === "raster" && !$("aufteilung").value) rasterNachziehen();
+    if (!gefuellte().length) {
+      $("vorschau").innerHTML = '<div class="leer">Noch nichts eingegeben.</div>';
+      $("zahlen").textContent = ""; return;
+    }
+    try {
+      const a = await fetch("/vorschau", {method: "POST",
+        headers: {"Content-Type": "application/json"}, body: JSON.stringify(nutzlast())});
+      const e = await a.json();
+      if (e.fehler) { zeigen(e.fehler, false); return; }
+      $("vorschau").innerHTML = '<img alt="Vorschau des Bogens">';
+      $("vorschau").firstChild.src = e.bild;
+      $("zahlen").innerHTML =
+        "<span>Aufteilung <b>" + e.raster + "</b></span>" +
+        "<span>Feld <b>" + e.feld + "</b></span>" +
+        "<span>Belegt <b>" + gefuellte().length + " von " + e.plaetze + "</b></span>";
+    } catch (e) { zeigen("Keine Verbindung zum Dienst.", false); }
+    pruefen();
+  }, 320);
+}
+
+/* Im Raster mit automatischer Aufteilung: Felderzahl mitwachsen lassen */
+function rasterNachziehen() {
+  const werte = zeilenWerte();
+  const n = werte.filter(z => z).length;
+  const da = werte.length;
+  const moeglich = moeglicheRaster();
+  const passt = moeglich.find(([a,b]) => a*b >= Math.max(1, n)) || moeglich[moeglich.length-1];
+  if (passt[0] * passt[1] !== da) rasterBauen(werte);
+}
+
+async function pruefen() {
+  const alle = zeilenWerte().join(" ");
+  if (!/[‼-㊙\u{1F000}-\u{1FAFF}]/u.test(alle)) return;
+  try {
+    const urteil = await (await fetch("/pruefen?t=" + encodeURIComponent(alle))).json();
+    const schlecht = Object.entries(urteil).filter(([, w]) => w !== "gut").map(([z]) => z);
+    if (modus === "raster") {
+      [...$("raster").querySelectorAll("input")].forEach(f =>
+        f.parentElement.classList.toggle("warnung", schlecht.some(z => f.value.includes(z))));
+    }
+    if (schlecht.length)
+      zeigen("Wird beim Drucken undeutlich: " + schlecht.join(" ")
+             + " — größere Aufteilung wählen oder anderes Symbol.", false);
+  } catch (e) {}
+}
+
+async function laden(pfad, name) {
+  if (!gefuellte().length) { zeigen("Erst etwas eingeben.", false); return; }
+  try {
+    const a = await fetch(pfad, {method: "POST",
+      headers: {"Content-Type": "application/json"}, body: JSON.stringify(nutzlast())});
+    if (!a.ok) { zeigen("Konnte nicht erzeugt werden.", false); return; }
+    const blob = await a.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url; link.download = name;
+    document.body.appendChild(link); link.click(); document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  } catch (e) { zeigen("Keine Verbindung zum Dienst.", false); }
+}
+
+$("zeilen").addEventListener("input", ev => {
+  const pos = ev.target.selectionStart;
+  const zeile = ev.target.value.slice(0, pos).split("\n").pop();
+  vorschlagen(zeile);
+  anfordern();
+});
+$("aufteilung").addEventListener("change", () => {
+  if (modus === "raster") rasterBauen(zeilenWerte());
+  anfordern();
+});
+$("rahmen").addEventListener("change", anfordern);
+$("schnitt").addEventListener("change", anfordern);
+$("groesse").addEventListener("change", () => {
+  $("eigeneBox").classList.toggle("verstecken", $("groesse").value !== "eigene");
+  aufteilungenFuellen();
+  if (modus === "raster") rasterBauen(zeilenWerte());
+  anfordern();
+  ausZeigen();
+});
+["eigeneB", "eigeneH"].forEach(id => $(id).addEventListener("input", () => {
+  aufteilungenFuellen();
+  if (modus === "raster") rasterBauen(zeilenWerte());
+  anfordern();
+  ausZeigen();
+}));
+
+$("reiterListe").addEventListener("click", () => {
+  if (modus === "liste") return;
+  const w = zeilenWerte();
+  modus = "liste";
+  $("zeilen").value = w.filter(z => z).join("\n");
+  $("reiterListe").classList.add("aktiv"); $("reiterRaster").classList.remove("aktiv");
+  $("ansichtListe").classList.remove("verstecken"); $("ansichtRaster").classList.add("verstecken");
+  anfordern();
+});
+$("reiterRaster").addEventListener("click", () => {
+  if (modus === "raster") return;
+  const w = zeilenWerte();
+  modus = "raster";
+  rasterBauen(w);
+  $("reiterRaster").classList.add("aktiv"); $("reiterListe").classList.remove("aktiv");
+  $("ansichtRaster").classList.remove("verstecken"); $("ansichtListe").classList.add("verstecken");
+  anfordern();
+});
+
+$("alleZeigen").addEventListener("click", () => {
+  const zu = $("blaettererBox").classList.toggle("verstecken");
+  $("alleZeigen").textContent = zu ? "Alle Symbole durchsehen" : "Symbolvorrat schließen";
+  if (!zu) blaettererFuellen("");
+});
+$("blaettererSuche").addEventListener("input", ev => blaettererFuellen(ev.target.value));
+$("leeren").addEventListener("click", () => {
+  if (modus === "liste") $("zeilen").value = "";
+  else [...$("raster").querySelectorAll("input")].forEach(f => f.value = "");
+  $("vorschlaege").innerHTML = ""; anfordern();
+});
+
+$("drucken").addEventListener("click", async () => {
+  if (!gefuellte().length) { zeigen("Erst etwas eingeben.", false); return; }
+  const k = $("drucken"); k.disabled = true; k.textContent = "Schicke …";
+  try {
+    const e = await (await fetch("/drucken", {method: "POST",
+      headers: {"Content-Type": "application/json"}, body: JSON.stringify(nutzlast())})).json();
+    zeigen(e.ok ? "Bogen wurde gedruckt." : ("Fehler: " + (e.fehler || "unbekannt")), !!e.ok);
+    // CUPS schreibt die Protokollzeile erst, wenn der Auftrag durch ist -
+    // bei einer 118-kB-Bitmap ueber USB dauert das laenger als ein paar
+    // Sekunden. Deshalb mehrfach nachfassen statt einmal zu raten.
+    if (e.ok) [2500, 6000, 12000, 20000].forEach(t => setTimeout(rolleZeigen, t));
+  } catch (e) { zeigen("Keine Verbindung zum Dienst.", false); }
+  k.disabled = false; k.textContent = "Drucken";
+});
+async function rolleZeigen() {
+  try {
+    const d = await (await fetch("/rolle")).json();
+    const anteil = Math.max(0, Math.min(100, d.rest / d.rollengroesse * 100));
+    const inhalt =
+      "<span>Rolle: <b>" + d.rest + "</b> von " + d.rollengroesse + " übrig</span>" +
+      '<span class="balken"><i class="' + (anteil < 15 ? "knapp" : "") +
+      '" style="width:' + anteil + '%"></i></span>';
+    // Der Stand steht auf jeder Ansicht - er gehoert zur Rolle, nicht zur Seite.
+    document.querySelectorAll(".rolle").forEach(feld => {
+      feld.innerHTML = inhalt;
+      const k = document.createElement("button");
+      k.className = "klein"; k.textContent = "Neue Rolle";
+      k.onclick = async () => {
+        const g = prompt("Wie viele Etiketten hat die neue Rolle?", d.rollengroesse);
+        if (!g) return;
+        await fetch("/neue-rolle", {method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({groesse: parseInt(g, 10)})});
+        rolleZeigen();
+      };
+      feld.appendChild(k);
+    });
+  } catch (e) {}
+}
+
+/* --- Ausrichtung ------------------------------------------------------
+   Der Versatz haengt an der Rollenbreite, nicht an der Hoehe: Das Papier
+   liegt laengs immer gleich unter dem Kopf. Darum wird je Breite gemerkt. */
+function ausMeldung(text, gut) {
+  const m = $("ausMeldung");
+  m.textContent = text;
+  m.className = "meldung an " + (gut ? "gut" : "schlecht");
+}
+
+function versatzText(v) {
+  return v ? v + " mm nach rechts" : "ohne Versatz";
+}
+
+function breiteText(f) {
+  const p = (f - 1) * 100;
+  return Math.abs(p) < 0.05 ? "Breite unverändert"
+                            : "Breite " + (p > 0 ? "+" : "") + p.toFixed(1) + " %";
+}
+
+async function ausZeigen() {
+  const [b] = groesse();
+  try {
+    const d = await (await fetch("/ausrichtung?b=" + b)).json();
+    $("ausWert").textContent = versatzText(d.versatz) + " · " + breiteText(d.faktor);
+    $("ausHerkunft").textContent = (d.gemerkt ? "eingemessen" : "Vorgabe, noch nicht gemessen")
+      + " · " + b + " mm breite Rollen";
+  } catch (e) { $("ausWert").textContent = "–"; }
+}
+
+$("ausAuf").addEventListener("click", () => {
+  const zu = $("ausBox").classList.toggle("verstecken");
+  $("ausAuf").textContent = zu ? "prüfen" : "schließen";
+});
+
+$("ausDrucken").addEventListener("click", async () => {
+  const [b, h] = groesse();
+  const k = $("ausDrucken"); k.disabled = true; k.textContent = "Schicke …";
+  try {
+    const e = await (await fetch("/messetikett", {method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({breite: b, hoehe: h})})).json();
+    ausMeldung(e.ok ? "Messetikett gedruckt – jetzt beide Zahlen ablesen."
+                    : ("Fehler: " + (e.fehler || "unbekannt")), !!e.ok);
+    if (e.ok) [2500, 6000, 12000].forEach(t => setTimeout(rolleZeigen, t));
+  } catch (e) { ausMeldung("Keine Verbindung zum Dienst.", false); }
+  k.disabled = false; k.textContent = "Messetikett drucken";
+});
+
+$("ausSpeichern").addEventListener("click", async () => {
+  const [b] = groesse();
+  const links = parseFloat($("ausLinks").value || "0");
+  const rechts = parseFloat($("ausRechts").value || "0");
+  if (isNaN(links) || isNaN(rechts)) { ausMeldung("Bitte zwei Zahlen eintragen.", false); return; }
+  try {
+    const e = await (await fetch("/ausrichtung", {method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({breite: b, links: links, rechts: rechts})})).json();
+    if (!e.ok) { ausMeldung("Fehler: " + (e.fehler || "unbekannt"), false); return; }
+    await ausZeigen();
+    $("ausLinks").value = 0; $("ausRechts").value = 0;
+    const wert = versatzText(e.versatz) + ", " + breiteText(e.faktor).toLowerCase();
+    if (e.gekappt)
+      // An der Grenze ist es kein Ausrichten mehr: dann passt das Format
+      // nicht, und Korrigieren verdeckt nur das eigentliche Problem.
+      ausMeldung("So weit geht es nicht – auf " + wert + " begrenzt. Wenn es "
+                 + "damit nicht passt, stimmt eher die eingestellte "
+                 + "Etikettgröße nicht.", false);
+    else if (e.rest > 0)
+      // Links vor dem ersten Punkt des Kopfes kann kein Wert etwas ausrichten.
+      ausMeldung("Gemerkt: " + wert + ". Links bleiben " + e.rest + " mm, die "
+                 + "der Drucker nicht erreicht – dafür die Rolle im Halter um "
+                 + e.rest + " mm nach rechts schieben, dann noch einmal "
+                 + "drucken.", true);
+    else
+      ausMeldung("Gemerkt: " + wert + ". Zur Kontrolle noch einmal drucken – "
+                 + "dann muss der Druck genau bis an beide Kanten gehen.", true);
+  } catch (e) { ausMeldung("Keine Verbindung zum Dienst.", false); }
+});
+
+$("ausZurueck").addEventListener("click", async () => {
+  const [b] = groesse();
+  await fetch("/ausrichtung", {method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({breite: b, zuruecksetzen: true})});
+  $("ausLinks").value = 0; $("ausRechts").value = 0;
+  await ausZeigen();
+  ausMeldung("Zurückgesetzt auf die Vorgabe.", true);
+});
+
+/* --- Ansichten --------------------------------------------------------
+   Eine Seite, drei Ansichten: Start, Beschriften, Versandmarke. Kein
+   Routing, kein Nachladen - auf dem Handy schaltet das ohne Zucken um. */
+const ANSICHTEN = {
+  start:       ["Etiketten", "Beschriften und Versandmarken drucken"],
+  beschriften: ["Beschriften", "Text und Symbole, ein Etikett je Zeile"],
+  versand:     ["Versandmarke", "PDF hochladen, Zuschnitt kommt von selbst"]
+};
+
+function zeigeAnsicht(name) {
+  $("ansichtStart").classList.toggle("verstecken", name !== "start");
+  $("ansichtBeschriften").classList.toggle("verstecken", name !== "beschriften");
+  $("ansichtVersand").classList.toggle("verstecken", name !== "versand");
+  $("zurueck").classList.toggle("verstecken", name === "start");
+  $("titel").textContent = ANSICHTEN[name][0];
+  $("untertitel").textContent = ANSICHTEN[name][1];
+  window.scrollTo(0, 0);
+  if (name === "beschriften") anfordern();
+}
+
+$("zuBeschriften").addEventListener("click", () => zeigeAnsicht("beschriften"));
+$("zuVersand").addEventListener("click", () => zeigeAnsicht("versand"));
+$("zurueck").addEventListener("click", () => zeigeAnsicht("start"));
+
+/* --- Versandmarke ----------------------------------------------------- */
+let markenMerker = null;
+
+function versandMeldung(text, gut) {
+  const m = $("versandMeldung");
+  m.textContent = text;
+  m.className = "meldung an " + (gut ? "gut" : "schlecht");
+}
+
+async function markeLesen(datei) {
+  if (!datei) return;
+  if (!/\.pdf$/i.test(datei.name) && datei.type !== "application/pdf") {
+    versandMeldung("Das ist kein PDF. Aus der DHL-App: Marke sichern, dann hier hochladen.", false);
+    return;
+  }
+  versandMeldung("Wird gelesen …", true);
+  $("versandDrucken").disabled = true;
+  markenMerker = null;
+  const [b, h] = groesse();
+  try {
+    const roh = await new Promise((fertig, schief) => {
+      const leser = new FileReader();
+      leser.onload = () => fertig(leser.result.split(",", 2)[1]);
+      leser.onerror = schief;
+      leser.readAsDataURL(datei);
+    });
+    const e = await (await fetch("/versandlabel", {method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({pdf: roh, breite: b, hoehe: h})})).json();
+    if (!e.ok) {
+      $("versandVorschau").innerHTML = '<div class="leer">Keine Marke erkannt.</div>';
+      $("versandZahlen").textContent = "";
+      versandMeldung(e.fehler || "Unbekannter Fehler.", false);
+      return;
+    }
+    markenMerker = e.merker;
+    $("versandVorschau").innerHTML = '<img alt="">';
+    $("versandVorschau").firstChild.src = e.bild;
+    $("versandZahlen").innerHTML = "<span>Etikett <b>" + b + " × " + h + " mm</b></span>"
+      + e.codes.map(c => "<span>" + c[0] + " <b>" + c[1] + "</b></span>").join("");
+    $("versandDrucken").disabled = false;
+    versandMeldung("Marke erkannt und zugeschnitten.", true);
+  } catch (e) { versandMeldung("Keine Verbindung zum Dienst.", false); }
+}
+
+$("ablage").addEventListener("click", () => $("datei").click());
+$("datei").addEventListener("change", ev => markeLesen(ev.target.files[0]));
+["dragenter", "dragover"].forEach(art => $("ablage").addEventListener(art, ev => {
+  ev.preventDefault(); $("ablage").classList.add("aktiv");
+}));
+["dragleave", "drop"].forEach(art => $("ablage").addEventListener(art, ev => {
+  ev.preventDefault(); $("ablage").classList.remove("aktiv");
+}));
+$("ablage").addEventListener("drop", ev => markeLesen(ev.dataTransfer.files[0]));
+
+$("versandDrucken").addEventListener("click", async () => {
+  if (!markenMerker) return;
+  const k = $("versandDrucken"); k.disabled = true; k.textContent = "Schicke …";
+  try {
+    const e = await (await fetch("/versandlabel/drucken", {method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({merker: markenMerker})})).json();
+    versandMeldung(e.ok ? "An den Drucker geschickt." : ("Fehler: " + (e.fehler || "unbekannt")), !!e.ok);
+    if (e.ok) [2500, 6000, 12000].forEach(t => setTimeout(rolleZeigen, t));
+  } catch (e) { versandMeldung("Keine Verbindung zum Dienst.", false); }
+  k.disabled = false; k.textContent = "Drucken";
+});
+
+$("alsPdf").addEventListener("click", () => laden("/pdf", "etiketten.pdf"));
+$("alsPng").addEventListener("click", () => laden("/png", "etiketten.png"));
+
+try {
+  const alt = JSON.parse(localStorage.getItem("etiketten-stand") || "null");
+  if (alt) {
+    if (alt.g) $("groesse").value = alt.g;
+    if (alt.gb) $("eigeneB").value = alt.gb;
+    if (alt.gh) $("eigeneH").value = alt.gh;
+    $("eigeneBox").classList.toggle("verstecken", $("groesse").value !== "eigene");
+    aufteilungenFuellen();
+    $("aufteilung").value = alt.a || "";
+    $("rahmen").checked = !!alt.r;
+    if (alt.s) $("schnitt").value = alt.s;
+    $("zeilen").value = (alt.z || []).filter(z => z).join("\n");
+    if (alt.m === "raster") $("reiterRaster").click();
+  }
+} catch (e) {}
+aufteilungenFuellen();
+rasterBauen(zeilenWerte());
+anfordern();
+rolleZeigen();
+ausZeigen();
+</script>
+</body>
+</html>

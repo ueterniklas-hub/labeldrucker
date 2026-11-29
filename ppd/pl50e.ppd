@@ -1,0 +1,173 @@
+*PPD-Adobe: "4.3"
+*FormatVersion: "4.3"
+*FileVersion: "1.0"
+*LanguageVersion: German
+*LanguageEncoding: ISOLatin1
+*PCFileName: "PL50E.PPD"
+*Manufacturer: "Generic"
+*Product: "(PL50E)"
+*ModelName: "PL50E Etikettendrucker"
+*ShortNickName: "PL50E Etikettendrucker"
+*NickName: "PL50E Etikettendrucker (TSPL, 100x150 mm)"
+*PSVersion: "(3010.000) 0"
+*LanguageLevel: "3"
+*ColorDevice: False
+*DefaultColorSpace: Gray
+*FileSystem: False
+*Throughput: "1"
+*LandscapeOrientation: Plus90
+*TTRasterizer: Type42
+
+*cupsVersion: 2.4
+*cupsModelNumber: 0
+*cupsManualCopies: False
+*cupsFilter: "application/pdf 0 pdftotspl"
+
+*% Ohne diese Zeile meldet CUPS dem iPhone kein AirPrint-faehiges Geraet.
+*cupsUrfSupported: "V1.4,W8,CP1,RS203"
+
+*OpenGroup: General/Allgemein
+
+*OpenUI *PageSize/Etikettgroesse: PickOne
+*OrderDependency: 10 AnySetup *PageSize
+*DefaultPageSize: w283h425
+*PageSize w283h425/100 x 150 mm (Versandetikett): "<</PageSize[283 425]/ImagingBBox null>>setpagedevice"
+*PageSize w283h283/100 x 100 mm (quadratisch): "<</PageSize[283 283]/ImagingBBox null>>setpagedevice"
+*PageSize w289h431/102 x 152 mm (4 x 6 Zoll): "<</PageSize[289 431]/ImagingBBox null>>setpagedevice"
+*PageSize w283h198/100 x 70 mm: "<</PageSize[283 198]/ImagingBBox null>>setpagedevice"
+*PageSize w283h142/100 x 50 mm: "<</PageSize[283 142]/ImagingBBox null>>setpagedevice"
+*PageSize w215h145/76 x 51 mm: "<</PageSize[215 145]/ImagingBBox null>>setpagedevice"
+*PageSize w176h283/62 x 100 mm: "<</PageSize[176 283]/ImagingBBox null>>setpagedevice"
+*PageSize w176h82/62 x 29 mm (Adressetikett): "<</PageSize[176 82]/ImagingBBox null>>setpagedevice"
+*PageSize w162h91/57 x 32 mm: "<</PageSize[162 91]/ImagingBBox null>>setpagedevice"
+*PageSize w142h85/50 x 30 mm: "<</PageSize[142 85]/ImagingBBox null>>setpagedevice"
+*PageSize w142h71/50 x 25 mm: "<</PageSize[142 71]/ImagingBBox null>>setpagedevice"
+*PageSize w113h85/40 x 30 mm: "<</PageSize[113 85]/ImagingBBox null>>setpagedevice"
+*PageSize w113h57/40 x 20 mm: "<</PageSize[113 57]/ImagingBBox null>>setpagedevice"
+*PageSize w85h57/30 x 20 mm: "<</PageSize[85 57]/ImagingBBox null>>setpagedevice"
+*CloseUI: *PageSize
+
+*OpenUI *PageRegion/Etikettbereich: PickOne
+*OrderDependency: 10 AnySetup *PageRegion
+*DefaultPageRegion: w283h425
+*PageRegion w283h425/100 x 150 mm (Versandetikett): "<</PageSize[283 425]/ImagingBBox null>>setpagedevice"
+*PageRegion w283h283/100 x 100 mm (quadratisch): "<</PageSize[283 283]/ImagingBBox null>>setpagedevice"
+*PageRegion w289h431/102 x 152 mm (4 x 6 Zoll): "<</PageSize[289 431]/ImagingBBox null>>setpagedevice"
+*PageRegion w283h198/100 x 70 mm: "<</PageSize[283 198]/ImagingBBox null>>setpagedevice"
+*PageRegion w283h142/100 x 50 mm: "<</PageSize[283 142]/ImagingBBox null>>setpagedevice"
+*PageRegion w215h145/76 x 51 mm: "<</PageSize[215 145]/ImagingBBox null>>setpagedevice"
+*PageRegion w176h283/62 x 100 mm: "<</PageSize[176 283]/ImagingBBox null>>setpagedevice"
+*PageRegion w176h82/62 x 29 mm (Adressetikett): "<</PageSize[176 82]/ImagingBBox null>>setpagedevice"
+*PageRegion w162h91/57 x 32 mm: "<</PageSize[162 91]/ImagingBBox null>>setpagedevice"
+*PageRegion w142h85/50 x 30 mm: "<</PageSize[142 85]/ImagingBBox null>>setpagedevice"
+*PageRegion w142h71/50 x 25 mm: "<</PageSize[142 71]/ImagingBBox null>>setpagedevice"
+*PageRegion w113h85/40 x 30 mm: "<</PageSize[113 85]/ImagingBBox null>>setpagedevice"
+*PageRegion w113h57/40 x 20 mm: "<</PageSize[113 57]/ImagingBBox null>>setpagedevice"
+*PageRegion w85h57/30 x 20 mm: "<</PageSize[85 57]/ImagingBBox null>>setpagedevice"
+*CloseUI: *PageRegion
+
+*DefaultImageableArea: w283h425
+*ImageableArea w283h425/100 x 150 mm: "0 0 283 425"
+*ImageableArea w283h283/100 x 100 mm: "0 0 283 283"
+*ImageableArea w289h431/102 x 152 mm: "0 0 289 431"
+*ImageableArea w283h198/100 x 70 mm: "0 0 283 198"
+*ImageableArea w283h142/100 x 50 mm: "0 0 283 142"
+*ImageableArea w215h145/76 x 51 mm: "0 0 215 145"
+*ImageableArea w176h283/62 x 100 mm: "0 0 176 283"
+*ImageableArea w176h82/62 x 29 mm: "0 0 176 82"
+*ImageableArea w162h91/57 x 32 mm: "0 0 162 91"
+*ImageableArea w142h85/50 x 30 mm: "0 0 142 85"
+*ImageableArea w142h71/50 x 25 mm: "0 0 142 71"
+*ImageableArea w113h85/40 x 30 mm: "0 0 113 85"
+*ImageableArea w113h57/40 x 20 mm: "0 0 113 57"
+*ImageableArea w85h57/30 x 20 mm: "0 0 85 57"
+*DefaultPaperDimension: w283h425
+*PaperDimension w283h425/100 x 150 mm: "283 425"
+*PaperDimension w283h283/100 x 100 mm: "283 283"
+*PaperDimension w289h431/102 x 152 mm: "289 431"
+*PaperDimension w283h198/100 x 70 mm: "283 198"
+*PaperDimension w283h142/100 x 50 mm: "283 142"
+*PaperDimension w215h145/76 x 51 mm: "215 145"
+*PaperDimension w176h283/62 x 100 mm: "176 283"
+*PaperDimension w176h82/62 x 29 mm: "176 82"
+*PaperDimension w162h91/57 x 32 mm: "162 91"
+*PaperDimension w142h85/50 x 30 mm: "142 85"
+*PaperDimension w142h71/50 x 25 mm: "142 71"
+*PaperDimension w113h85/40 x 30 mm: "113 85"
+*PaperDimension w113h57/40 x 20 mm: "113 57"
+*PaperDimension w85h57/30 x 20 mm: "85 57"
+
+*% Steuert, was der Filter mit der Vorlage macht. "auto" ist der Grund,
+*% warum ein DHL-A4-PDF ohne Zutun passend auf dem Etikett landet.
+*OpenUI *Skalierung/Anpassung an das Etikett: PickOne
+*OrderDependency: 20 AnySetup *Skalierung
+*DefaultSkalierung: auto
+*Skalierung auto/Etikett automatisch finden (empfohlen): ""
+*Skalierung seite/Ganze Seite verkleinern: ""
+*CloseUI: *Skalierung
+
+*% Versandlabel-PDFs haben oft mehrere Seiten (Label, Einlieferungsbeleg,
+*% Hinweise). Ohne diese Vorgabe laeuft fuer jede Seite ein Etikett durch.
+*OpenUI *Seiten/Welche Seiten: PickOne
+*OrderDependency: 19 AnySetup *Seiten
+*DefaultSeiten: erste
+*Seiten erste/Nur die erste Seite (empfohlen): ""
+*Seiten alle/Alle Seiten: ""
+*CloseUI: *Seiten
+
+*OpenUI *Drehen/Drehung: PickOne
+*OrderDependency: 21 AnySetup *Drehen
+*DefaultDrehen: auto
+*Drehen auto/Automatisch: ""
+*Drehen 0/Nicht drehen: ""
+*Drehen 90/Um 90 Grad drehen: ""
+*CloseUI: *Drehen
+
+*% Der Druckkopf ist breiter als das Etikett - ohne Versatz sitzt das
+*% Druckbild zu weit links. "auto" nimmt den Wert, der in der Oberflaeche
+*% fuer diese Rollenbreite eingemessen wurde (Ausrichtung pruefen).
+*OpenUI *Versatz/Waagerechter Versatz: PickOne
+*OrderDependency: 24 AnySetup *Versatz
+*DefaultVersatz: auto
+*Versatz auto/automatisch (eingemessen): ""
+*Versatz -4/4 mm nach links: ""
+*Versatz -3/3 mm nach links: ""
+*Versatz -2/2 mm nach links: ""
+*Versatz -1/1 mm nach links: ""
+*Versatz 0/kein Versatz: ""
+*Versatz 1/1 mm nach rechts: ""
+*Versatz 2/2 mm nach rechts: ""
+*Versatz 3/3 mm nach rechts: ""
+*Versatz 4/4 mm nach rechts: ""
+*Versatz 5/5 mm nach rechts: ""
+*Versatz 6/6 mm nach rechts: ""
+*Versatz 7/7 mm nach rechts: ""
+*Versatz 8/8 mm nach rechts: ""
+*CloseUI: *Versatz
+
+*OpenUI *Density/Schwaerzung: PickOne
+*OrderDependency: 22 AnySetup *Density
+*DefaultDensity: 8
+*Density 6/6 (heller): ""
+*Density 8/8 (Standard): ""
+*Density 10/10 (dunkler): ""
+*Density 12/12 (maximal): ""
+*CloseUI: *Density
+
+*OpenUI *Speed/Druckgeschwindigkeit: PickOne
+*OrderDependency: 23 AnySetup *Speed
+*DefaultSpeed: 4
+*Speed 2/2 (langsam, sauberstes Bild): ""
+*Speed 4/4 (Standard): ""
+*Speed 6/6 (schnell): ""
+*CloseUI: *Speed
+
+*CloseGroup: General
+
+*DefaultResolution: 203dpi
+*OpenUI *Resolution/Aufloesung: PickOne
+*OrderDependency: 30 AnySetup *Resolution
+*Resolution 203dpi/203 dpi: ""
+*CloseUI: *Resolution
+
+*% Ende

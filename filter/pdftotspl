@@ -1,0 +1,507 @@
+#!/usr/bin/env python3
+"""
+CUPS-Filter: PDF -> TSPL fuer den Etikettendrucker PL50E.
+
+Warum PDF und nicht CUPS-Raster als Eingang:
+Der eigentliche Zweck dieses Druckers sind Versandlabels, die als PDF kommen -
+meist als A4-Seite, auf der das Etikett irgendwo oben links klebt. iOS bietet
+beim Drucken KEINE Skalierung an. Also muss hier entschieden werden, welcher
+Teil der Seite auf das Etikett kommt. Mit dem PDF in der Hand geht das sauber;
+aus einem fertig gerasterten Bild waere die Information schon verloren.
+
+Aufruf durch CUPS:  pdftotspl job user title copies options [datei]
+Ausgabe: TSPL auf stdout (geht an das USB-Backend).
+Meldungen: nach stderr, mit CUPS-Praefixen.
+"""
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+from PIL import Image
+
+DPI = 203  # Druckkopf des PL50E
+
+
+def log(stufe, text):
+    sys.stderr.write(f"{stufe}: {text}\n")
+    sys.stderr.flush()
+
+
+def mm_zu_punkten(mm):
+    return int(round(mm / 25.4 * DPI))
+
+
+def optionen_lesen(roh):
+    """CUPS uebergibt Optionen als 'a=1 b=2'-Zeichenkette."""
+    opts = {}
+    for teil in roh.split():
+        if "=" in teil:
+            k, v = teil.split("=", 1)
+            opts[k.lower()] = v.lower()
+        else:
+            opts[teil.lower()] = "true"
+    return opts
+
+
+def seitengroesse(kennung, standard_b, standard_h):
+    """
+    Wandelt eine CUPS-Papierkennung wie 'w283h425' in Millimeter.
+
+    Die Zahlen sind PostScript-Punkte (1/72 Zoll). Unbekannte oder fehlende
+    Kennungen fallen auf die Vorgabe zurueck.
+    """
+    if not kennung:
+        return standard_b, standard_h
+    treffer = re.match(r"w(\d+)h(\d+)", str(kennung).strip().lower())
+    if not treffer:
+        return standard_b, standard_h
+    b = int(treffer.group(1)) / 72.0 * 25.4
+    h = int(treffer.group(2)) / 72.0 * 25.4
+    if b < 15 or h < 10 or b > 120 or h > 400:
+        return standard_b, standard_h
+    return round(b, 1), round(h, 1)
+
+
+def ausrichtung_lesen(breite_mm):
+    """Eingemessener Versatz fuer diese Rollenbreite - 0, wenn keiner da."""
+    try:
+        import ausrichtung
+        return ausrichtung.lesen(breite_mm)
+    except Exception as fehler:          # nie den Druck daran scheitern lassen
+        log("DEBUG", f"Ausrichtung nicht lesbar ({fehler}), nehme 0 mm")
+        return 0.0
+
+
+def versandlabel_suchen(bild, render_dpi):
+    """
+    Versucht, eine Versandmarke zu erkennen.
+
+    Entschieden wird an dekodierten Strichcodes, nicht an Flaeche oder
+    Seitenverhaeltnis - siehe versandlabel.py. Faellt irgendetwas aus (Modul
+    fehlt, zbar fehlt, kein Code lesbar), kommt None zurueck und es bleibt bei
+    der bisherigen Etikettsuche. Nicht erkennen ist besser als falsch
+    zuschneiden.
+    """
+    try:
+        import versandlabel
+        return versandlabel.erkennen(bild, render_dpi)
+    except Exception as fehler:
+        log("DEBUG", f"Versandlabel-Erkennung nicht moeglich ({fehler})")
+        return None
+
+
+def breitenfaktor_lesen(breite_mm):
+    """
+    Eingemessene Breitenkorrektur - 1.0, wenn keine da.
+
+    Das Geraet legt seine Punkte nicht exakt im Nennabstand ab. Wird mit 203
+    dpi gerechnet und schmaler gedruckt, bleibt am Etikett ein weisser
+    Streifen, den kein Verschieben wegbekommt.
+    """
+    try:
+        import ausrichtung
+        return ausrichtung.faktor(breite_mm)
+    except Exception as fehler:
+        log("DEBUG", f"Breitenkorrektur nicht lesbar ({fehler}), nehme 1.0")
+        return 1.0
+
+
+def zahl(opts, name, standard):
+    try:
+        return float(opts[name])
+    except (KeyError, ValueError):
+        return standard
+
+
+def _profil(klein, schwelle):
+    """Pro Bildzeile die Anzahl Inhaltspunkte - auf der verkleinerten Kopie."""
+    b, h = klein.size
+    px = klein.load()
+    return [sum(1 for x in range(b) if px[x, y] < schwelle) for y in range(h)]
+
+
+def _bloecke_finden(profil, mindest_luecke):
+    """Teilt die Seite an waagerechten Weissstreifen in Inhaltsbloecke."""
+    bloecke = []
+    start = None
+    luecke = 0
+    for y, wert in enumerate(profil):
+        if wert > 0:
+            if start is None:
+                start = y
+            luecke = 0
+        else:
+            if start is not None:
+                luecke += 1
+                if luecke >= mindest_luecke:
+                    bloecke.append((start, y - luecke + 1))
+                    start = None
+                    luecke = 0
+    if start is not None:
+        bloecke.append((start, len(profil)))
+    return bloecke
+
+
+def _bewerten(breite, hoehe, ziel_verhaeltnis, seiten_flaeche):
+    """
+    Bewertet einen Kandidaten: viel Inhalt UND passendes Seitenverhaeltnis.
+
+    Ohne die Verhaeltnispruefung gewinnt immer der Kasten um die ganze Seite -
+    und genau der ist bei einem A4-Label mit Hinweistext darunter falsch.
+    Das Verhaeltnis geht quadratisch ein, damit es die Flaeche schlagen kann.
+    """
+    if breite <= 0 or hoehe <= 0:
+        return 0.0
+    v = breite / float(hoehe)
+    passung = min(v, ziel_verhaeltnis) / max(v, ziel_verhaeltnis)
+    anteil = (breite * hoehe) / float(seiten_flaeche)
+    return anteil * (passung ** 2)
+
+
+def inhalt_zuschneiden(bild, ziel_verhaeltnis, schwelle=245):
+    """
+    Sucht den Bereich der Seite, der das Etikett traegt.
+
+    Versandlabels kommen als A4-Seite mit dem Etikett oben und Hinweisen
+    daneben oder darunter. Ein simpler Zuschnitt auf allen Inhalt nimmt die
+    Hinweise mit, der Ausschnitt wird dadurch zu breit oder zu quadratisch,
+    und das Etikett landet halb leer auf der Rolle.
+
+    Deshalb: Seite an waagerechten Weissstreifen in Bloecke teilen, alle
+    zusammenhaengenden Folgen von Bloecken bewerten und die nehmen, die viel
+    Inhalt hat UND vom Seitenverhaeltnis zum Etikett passt.
+    """
+    grau = bild.convert("L")
+    maske = grau.point(lambda p: 255 if p < schwelle else 0)
+    gesamt = maske.getbbox()
+    if not gesamt:
+        log("DEBUG", "Seite ist leer - kein Zuschnitt")
+        return bild
+
+    seiten_flaeche = float(bild.width * bild.height)
+    bester_punkte = _bewerten(gesamt[2] - gesamt[0], gesamt[3] - gesamt[1],
+                              ziel_verhaeltnis, seiten_flaeche)
+    bester_kasten = gesamt
+    bester_name = "ganzer Inhalt"
+
+    # Analyse auf verkleinerter Kopie: in reinem Python waere die volle
+    # Aufloesung zu langsam, und fuer Blockgrenzen reicht das kleine Bild.
+    faktor = 8
+    klein_b = max(1, bild.width // faktor)
+    klein_h = max(1, bild.height // faktor)
+    klein = grau.resize((klein_b, klein_h), Image.BILINEAR)
+    klein_maske = klein.point(lambda p: 255 if p < schwelle else 0)
+
+    profil = _profil(klein, schwelle)
+    mindest_luecke = max(2, klein_h // 150)        # entspricht etwa 2 mm
+    bloecke = _bloecke_finden(profil, mindest_luecke)[:40]
+    log("DEBUG", f"{len(bloecke)} Inhaltsbloecke (Luecke ab {mindest_luecke} Zeilen)")
+
+    for i in range(len(bloecke)):
+        for j in range(i, len(bloecke)):
+            oben, unten = bloecke[i][0], bloecke[j][1]
+            kasten = klein_maske.crop((0, oben, klein_b, unten)).getbbox()
+            if not kasten:
+                continue
+            b = kasten[2] - kasten[0]
+            h = (oben + kasten[3]) - (oben + kasten[1])
+            punkte = _bewerten(b * faktor, h * faktor, ziel_verhaeltnis, seiten_flaeche)
+            if punkte > bester_punkte:
+                bester_punkte = punkte
+                bester_kasten = (kasten[0] * faktor,
+                                 (oben + kasten[1]) * faktor,
+                                 min(bild.width, kasten[2] * faktor),
+                                 min(bild.height, (oben + kasten[3]) * faktor))
+                bester_name = f"Bloecke {i}-{j}"
+
+    # Gewinner im Originalbild nachschaerfen, damit der Rand exakt sitzt.
+    genau = maske.crop(bester_kasten).getbbox()
+    if genau:
+        bester_kasten = (bester_kasten[0] + genau[0], bester_kasten[1] + genau[1],
+                         bester_kasten[0] + genau[2], bester_kasten[1] + genau[3])
+
+    b = bester_kasten[2] - bester_kasten[0]
+    h = bester_kasten[3] - bester_kasten[1]
+    log("DEBUG", f"gewaehlt: {bester_name} -> {b}x{h}, Verhaeltnis {b / float(h):.2f} "
+                 f"(Ziel {ziel_verhaeltnis:.2f}), Bewertung {bester_punkte:.3f}")
+    return bild.crop(bester_kasten)
+
+
+def einpassen(bild, ziel_b, ziel_h, drehen="auto"):
+    """
+    Passt den Inhalt proportional in das Etikett ein und zentriert ihn.
+
+    Proportional, nicht verzerrt: ein gestauchter Barcode ist nicht mehr
+    scanbar, und genau daran haengt das ganze Vorhaben.
+    """
+    if drehen == "90":
+        bild = bild.rotate(90, expand=True)
+    elif drehen == "auto":
+        quer_inhalt = bild.width > bild.height
+        quer_ziel = ziel_b > ziel_h
+        if quer_inhalt != quer_ziel:
+            log("DEBUG", "Inhalt liegt quer zum Etikett - drehe um 90 Grad")
+            bild = bild.rotate(90, expand=True)
+
+    faktor = min(ziel_b / bild.width, ziel_h / bild.height)
+    neu_b = max(1, int(bild.width * faktor))
+    neu_h = max(1, int(bild.height * faktor))
+    log("DEBUG", f"skaliere {bild.width}x{bild.height} -> {neu_b}x{neu_h} (Faktor {faktor:.3f})")
+    bild = bild.resize((neu_b, neu_h), Image.LANCZOS)
+
+    blatt = Image.new("L", (ziel_b, ziel_h), 255)
+    blatt.paste(bild.convert("L"), ((ziel_b - neu_b) // 2, (ziel_h - neu_h) // 2))
+    return blatt
+
+
+def schwarzweiss(bild, schwelle=160):
+    """
+    Harte Schwelle statt Rasterung.
+
+    Bewusst kein Dithering: Rasterpunkte zerstoeren duenne Barcode-Striche.
+    Fuer Text und Strichcode ist eine harte Schwelle deutlich besser.
+    """
+    return bild.point(lambda p: 255 if p >= schwelle else 0, mode="1")
+
+
+def tspl_erzeugen(bild, breite_mm, hoehe_mm, luecke_mm, geschwindigkeit, schwaerze,
+                  versatz_mm=0.0, breitenfaktor=1.0):
+    """
+    Baut den TSPL-Datenstrom.
+
+    Bitkonvention TSPL BITMAP: 1 = weiss (nicht drucken), 0 = schwarz.
+    Pillow liefert im Modus '1' genau das - gesetztes Bit heisst weiss.
+    Deshalb kann tobytes() direkt uebernommen werden.
+    """
+    # Breitenkorrektur: Bild UND SIZE werden gedehnt.
+    #
+    # Beides muss zusammen wachsen. Der Drucker rechnet Millimeter selbst mit
+    # seinen nominalen 203 dpi in Punkte um und schneidet bei SIZE ab - ein
+    # breiteres Bild allein waere also nur rechts abgeschnitten. Gedehnt wird
+    # am Ende, damit davor alles in ehrlichen Millimetern gerechnet bleibt.
+    if abs(breitenfaktor - 1.0) > 0.0005:
+        neue_breite = max(8, int(round(bild.width * breitenfaktor)))
+        bild = bild.resize((neue_breite, bild.height), Image.NEAREST)
+        breite_mm = round(breite_mm * breitenfaktor, 1)
+
+    # Versatz wird IM BILD verschoben, nicht ueber die BITMAP-Position.
+    #
+    # Frueher stand hier der X-Parameter von BITMAP. Der kann nur ganze Bytes
+    # (8 Punkte, gut 1 mm) und nur nach rechts - die Bitmap laesst sich nicht
+    # links vom ersten Punkt des Kopfes ablegen. Sitzt das Papier aber weiter
+    # links als der Kopfanfang, braucht man genau das: nach links. Innerhalb
+    # der Bitmap geht beides, punktgenau, und was hinausgeschoben wird, ist
+    # ohnehin Rand.
+    # Nach dem Dehnen entspricht ein Millimeter DPI*Faktor Punkten.
+    schritt = int(round(versatz_mm / 25.4 * DPI * breitenfaktor))
+    if schritt:
+        verschoben = Image.new("1", bild.size, 1)      # 1 = weiss
+        verschoben.paste(bild, (schritt, 0))
+        bild = verschoben
+
+    breite_bytes = (bild.width + 7) // 8
+    daten = bild.tobytes()
+    erwartet = breite_bytes * bild.height
+    if len(daten) != erwartet:
+        log("DEBUG", f"Bitmap unerwartet gross: {len(daten)} statt {erwartet}")
+
+    kopf = (
+        f"SIZE {breite_mm} mm,{hoehe_mm} mm\r\n"
+        f"GAP {luecke_mm} mm,0 mm\r\n"
+        f"SPEED {geschwindigkeit}\r\n"
+        f"DENSITY {schwaerze}\r\n"
+        "DIRECTION 1\r\n"
+        "REFERENCE 0,0\r\n"
+        "CLS\r\n"
+        f"BITMAP 0,0,{breite_bytes},{bild.height},0,"
+    ).encode("ascii")
+    return kopf + daten + b"\r\nPRINT 1,1\r\n"
+
+
+def seiten_rendern(pdf_pfad, render_dpi):
+    """Rendert alle Seiten als Graustufen-PNG in ein temporaeres Verzeichnis."""
+    verz = tempfile.mkdtemp(prefix="pdftotspl_")
+    praefix = os.path.join(verz, "seite")
+    subprocess.run(
+        ["pdftoppm", "-r", str(int(render_dpi)), "-gray", "-png", pdf_pfad, praefix],
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    dateien = sorted(
+        os.path.join(verz, d) for d in os.listdir(verz) if d.endswith(".png")
+    )
+    return verz, dateien
+
+
+def main():
+    if len(sys.argv) < 6:
+        log("ERROR", "Aufruf: pdftotspl job user title copies options [datei]")
+        return 1
+
+    kopien_job = int(sys.argv[4] or "1")
+    opts = optionen_lesen(sys.argv[5] or "")
+
+    # Etikettgroesse: bevorzugt aus der von CUPS gewaehlten Papiergroesse.
+    # Die PPD fuehrt die gaengigen Rollen als PageSize, und CUPS reicht die
+    # Auswahl als "pagesize=w283h425" durch - so steht die Groesse auch im
+    # Druckdialog des iPhones zur Wahl.
+    breite_mm, hoehe_mm = seitengroesse(opts.get("pagesize"), 100.0, 150.0)
+    breite_mm = zahl(opts, "etikettbreite", breite_mm)
+    hoehe_mm = zahl(opts, "etiketthoehe", hoehe_mm)
+    luecke_mm = zahl(opts, "etikettluecke", 2.0)
+    rand_mm = zahl(opts, "rand", 2.0)
+    geschwindigkeit = int(zahl(opts, "speed", 4))
+    schwaerze = int(zahl(opts, "density", 8))
+    schwelle = int(zahl(opts, "schwelle", 160))
+    # Der Druckkopf ist breiter als das Etikett (4 Zoll Kopf, 100 mm Rolle).
+    # TSPL setzt die Bitmap ab dem ersten Punkt des KOPFES, nicht ab der
+    # Etikettkante - ohne Versatz sitzt alles zu weit links.
+    #
+    # Vorgabe ist der in der Oberflaeche eingemessene Wert fuer diese
+    # Rollenbreite. So gilt dieselbe Ausrichtung auch fuer AirPrint-Auftraege
+    # vom iPhone, die nie durch die Oberflaeche laufen. Ein ausdruecklich
+    # mitgegebener Wert (-o Versatz=3) geht vor.
+    if opts.get("versatz") in (None, "auto", ""):
+        versatz_mm = ausrichtung_lesen(breite_mm)
+    else:
+        versatz_mm = zahl(opts, "versatz", 0.0)
+    # Breitenkorrektur: gedehnt wird erst ganz am Ende, auf der fertigen
+    # Bitmap - so bleibt alles davor in nominalen Millimetern gerechnet.
+    breitenfaktor = zahl(opts, "breitenfaktor", 0.0) or breitenfaktor_lesen(breite_mm)
+    modus = opts.get("skalierung", "auto")       # auto = zuschneiden, seite = ganze Seite
+    drehen = opts.get("drehen", "auto")
+    # Versandlabel-PDFs haben oft mehrere Seiten: Label, Einlieferungsbeleg,
+    # Hinweise. Jede davon als Etikett zu drucken verbraucht Rolle fuer nichts.
+    # Deshalb ist "erste" der Standard.
+    seiten_wahl = opts.get("seiten", "erste")
+
+    # Eingabe: Datei als Argument oder stdin.
+    aufraeumen = None
+    if len(sys.argv) > 6:
+        pdf_pfad = sys.argv[6]
+    else:
+        fd, pdf_pfad = tempfile.mkstemp(suffix=".pdf")
+        with os.fdopen(fd, "wb") as f:
+            f.write(sys.stdin.buffer.read())
+        aufraeumen = pdf_pfad
+
+    ziel_b = mm_zu_punkten(breite_mm) // 8 * 8          # volle Bytes
+    ziel_h = mm_zu_punkten(hoehe_mm)
+    rand = mm_zu_punkten(rand_mm)
+    innen_b = max(8, ziel_b - 2 * rand)
+    innen_h = max(8, ziel_h - 2 * rand)
+
+    log("INFO", f"Etikett {breite_mm}x{hoehe_mm} mm = {ziel_b}x{ziel_h} Punkte bei {DPI} dpi")
+    log("DEBUG", f"Modus={modus} drehen={drehen} rand={rand_mm}mm schwelle={schwelle}")
+
+    # Mit Reserve rendern, damit beim Verkleinern nichts ausfranst.
+    render_dpi = DPI * 2
+
+    try:
+        verz, seiten = seiten_rendern(pdf_pfad, render_dpi)
+    except subprocess.CalledProcessError:
+        log("ERROR", "pdftoppm konnte das PDF nicht rendern")
+        return 1
+
+    if not seiten:
+        log("ERROR", "PDF enthielt keine Seiten")
+        return 1
+
+    gesamt_seiten = len(seiten)
+    if seiten_wahl in ("erste", "1"):
+        if gesamt_seiten > 1:
+            log("INFO", f"PDF hat {gesamt_seiten} Seiten - es wird nur die erste "
+                        f"gedruckt (mit 'seiten=alle' alle drucken)")
+        seiten = seiten[:1]
+    elif seiten_wahl not in ("alle", "all"):
+        # Einzelseiten oder Bereiche: "2" oder "1-3" oder "1,3"
+        gewaehlt = []
+        for teil in seiten_wahl.replace(" ", "").split(","):
+            if "-" in teil:
+                try:
+                    a, b = teil.split("-")
+                    gewaehlt.extend(range(int(a), int(b) + 1))
+                except ValueError:
+                    pass
+            elif teil.isdigit():
+                gewaehlt.append(int(teil))
+        if gewaehlt:
+            seiten = [seiten[n - 1] for n in gewaehlt if 1 <= n <= gesamt_seiten]
+            log("INFO", f"gedruckt werden Seiten {sorted(set(gewaehlt))} von {gesamt_seiten}")
+
+    ausgabe = sys.stdout.buffer
+    gedruckt = 0
+    for nummer, pfad in enumerate(seiten, start=1):
+        bild = Image.open(pfad)
+        log("DEBUG", f"Seite {nummer}: {bild.width}x{bild.height} Punkte gerendert")
+
+        # Praktisch leere Seiten ueberspringen - sonst laeuft leeres
+        # Thermopapier durch, und das faellt erst am Stapel auf.
+        pruef = bild.convert("L").resize((120, 160), Image.BILINEAR)
+        dunkel = sum(1 for wert in pruef.tobytes() if wert < 200)
+        anteil = dunkel / float(120 * 160)
+        if anteil < 0.002:
+            log("INFO", f"Seite {nummer} ist praktisch leer ({anteil:.3%}) - uebersprungen")
+            continue
+
+        marke = versandlabel_suchen(bild, render_dpi) if modus == "auto" else None
+        if marke:
+            log("INFO", "Versandmarke erkannt: "
+                        + ", ".join(f"{art} {text}" for art, text in marke["codes"]))
+            l, o, r, u = marke["kasten"]
+            bild = bild.crop((l, o, r, u))
+            if marke["drehung"]:
+                # PIL dreht gegen den Uhrzeigersinn, die Angabe ist im.
+                bild = bild.rotate(-marke["drehung"], expand=True)
+            # Die Marke steht jetzt aufrecht. Liegt sie quer zum Etikett
+            # (Amazon-/DHL-Retouren), dreht einpassen sie noch um 90 Grad -
+            # sonst bleibt sie ein schmaler Streifen in der Mitte.
+            drehen_hier = "auto"
+        else:
+            if modus != "seite":
+                bild = inhalt_zuschneiden(bild, innen_b / float(innen_h))
+            drehen_hier = drehen
+
+        blatt = einpassen(bild, innen_b, innen_h, drehen_hier)
+
+        # Innenflaeche wieder in das volle Etikett einbetten (Rand bleibt weiss).
+        voll = Image.new("L", (ziel_b, ziel_h), 255)
+        voll.paste(blatt, (rand, rand))
+
+        sw = schwarzweiss(voll, schwelle)
+        strom = tspl_erzeugen(sw, breite_mm, hoehe_mm, luecke_mm, geschwindigkeit,
+                              schwaerze, versatz_mm, breitenfaktor)
+
+        for _ in range(max(1, kopien_job)):
+            ausgabe.write(strom)
+        gedruckt += 1
+        sys.stderr.write(f"PAGE: {gedruckt} {max(1, kopien_job)}\n")
+        sys.stderr.flush()
+
+    ausgabe.flush()
+    if gedruckt == 0:
+        log("INFO", "Nichts zu drucken - alle Seiten waren leer")
+
+    for pfad in seiten:
+        try:
+            os.unlink(pfad)
+        except OSError:
+            pass
+    try:
+        os.rmdir(verz)
+    except OSError:
+        pass
+    if aufraeumen:
+        try:
+            os.unlink(aufraeumen)
+        except OSError:
+            pass
+
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

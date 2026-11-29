@@ -1,0 +1,18 @@
+{
+  "source": "Unicode CLDR release-48",
+  "sources": {
+    "https://raw.githubusercontent.com/unicode-org/cldr/release-48/common/annotations/de.xml": "12eb92612539223d4dcfaec3c45437a31a82022b1c59160873fa4d4439dd7d07",
+    "https://raw.githubusercontent.com/unicode-org/cldr/release-48/common/annotationsDerived/de.xml": "c7511229fdfa1471cecba195ff4a094d70507a320e5364e0edc8ca5c72eeae09"
+  },
+  "font_licenses": "Read from installed rendering runtime; full notices in LICENSES",
+  "generation_log": "1652 Symbole in 5s\nBlatt: (1760, 1848) 167435 Bytes\nIndex: 78066 Bytes\nIcons gebaut: 180, 512, 64, 32\n",
+  "names": 1671,
+  "keywords": 147,
+  "rendering_packages": {
+    "fonts-dejavu-core": "2.37-6",
+    "fonts-noto-color-emoji": "2.042-0+deb12u1",
+    "fonts-symbola": "2.60-1.1",
+    "python3-fonttools": "4.38.0-1+deb12u1",
+    "python3-pil": "9.4.0-1.1+deb12u1"
+  }
+}

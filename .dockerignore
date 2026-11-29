@@ -1,0 +1,9 @@
+.git
+.env
+.env.*
+config
+__pycache__
+**/__pycache__
+*.log
+*.pdf
+*.tspl

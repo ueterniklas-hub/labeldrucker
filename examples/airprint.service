@@ -1,0 +1,20 @@
+<?xml version="1.0" standalone="no"?>
+<!DOCTYPE service-group SYSTEM "avahi-service.dtd">
+<service-group>
+  <name replace-wildcards="yes">Etikettendrucker auf %h</name>
+  <service>
+    <type>_ipp._tcp</type>
+    <subtype>_universal._sub._ipp._tcp</subtype>
+    <port>631</port>
+    <txt-record>txtvers=1</txt-record>
+    <txt-record>qtotal=1</txt-record>
+    <txt-record>rp=printers/Versandetiketten</txt-record>
+    <txt-record>ty=PL50E Thermoetikettendrucker</txt-record>
+    <txt-record>product=(PL50E)</txt-record>
+    <txt-record>pdl=application/pdf,image/urf</txt-record>
+    <txt-record>URF=V1.4,CP1,W8,RS203</txt-record>
+    <txt-record>Color=F</txt-record>
+    <txt-record>Duplex=F</txt-record>
+    <txt-record>PaperMax=legal-A4</txt-record>
+  </service>
+</service-group>

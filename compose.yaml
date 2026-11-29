@@ -1,0 +1,28 @@
+name: labeldrucker
+services:
+  labeldrucker:
+    build: .
+    image: labeldrucker:local
+    container_name: labeldrucker
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - /dev/bus/usb:/dev/bus/usb
+      - ./config/cups:/etc/cups
+      - ./config/spool:/var/spool/cups
+      - ./config/daten:/opt/etiketten-daten
+    device_cgroup_rules:
+      - 'c 189:* rmw'
+    environment:
+      CUPS_ADMIN_USER: ${CUPS_ADMIN_USER:-admin}
+      CUPS_ADMIN_PASSWORD: ${CUPS_ADMIN_PASSWORD:?Set CUPS_ADMIN_PASSWORD in .env}
+      AVAHI_MODE: ${AVAHI_MODE:-aus}
+      DRUCKER_NAME: ${DRUCKER_NAME:-Versandetiketten}
+      ETIKETTEN_WEB: ${ETIKETTEN_WEB:-ein}
+      ETIKETTEN_PORT: ${ETIKETTEN_PORT:-8084}
+      ETIKETTEN_CODE: ${ETIKETTEN_CODE:?Set ETIKETTEN_CODE in .env}
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
